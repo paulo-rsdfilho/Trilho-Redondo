@@ -1,0 +1,52 @@
+import streamlit as st
+import ezdxf
+from io import BytesIO
+
+def gerar_dxf(comprimento):
+    doc = ezdxf.new('R2010')
+    msp = doc.modelspace()
+    
+    L = comprimento
+    W = 88
+    R = 10
+    furo_d = 10
+    furo_raio = furo_d / 2
+    offset_x = 100 # Distância da ponta ao primeiro furo
+    offset_y = 10  # Distância da borda ao centro do furo
+
+    # 1. Desenhar contorno da chapa com cantos arredondados
+    # Usando polilinha com "bulge" para os raios de 10mm
+    msp.add_lwpolyline([
+        (R, 0, 0, 0, 0.41421356), (L-R, 0, 0, 0, 0),    # Inferior
+        (L, R, 0, 0, 0.41421356), (L, W-R, 0, 0, 0),    # Direita
+        (L-R, W, 0, 0, 0.41421356), (R, W, 0, 0, 0),    # Superior
+        (0, W-R, 0, 0, 0.41421356), (0, R, 0, 0, 0)     # Esquerda
+    ], format='xyseb', close=True)
+
+    # 2. Calcular posições dos furos (5 de cada lado)
+    # Primeiro furo em 100, último em L-100. Espaçamento igual entre eles.
+    x_pos = [offset_x + (i * (L - 2*offset_x) / 4) for i in range(5)]
+    y_pos = [offset_y, W - offset_y]
+
+    for y in y_pos:
+        for x in x_pos:
+            msp.add_circle((x, y), radius=furo_raio)
+
+    out = BytesIO()
+    doc.write(out)
+    return out.getvalue()
+
+# Interface do Usuário
+st.title("🛠️ Gerador de Chapa Paramétrica")
+st.write("Insira o comprimento para gerar o DXF com furos distribuídos.")
+
+comp = st.number_input("Comprimento da Chapa (mm):", min_value=300, value=2000)
+
+if st.button("Gerar Arquivo DXF"):
+    dxf_data = gerar_dxf(comp)
+    st.download_button(
+        label="📥 Baixar DXF",
+        data=dxf_data,
+        file_name=f"chapa_{comp}mm.dxf",
+        mime="application/dxf"
+    )
